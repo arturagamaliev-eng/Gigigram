@@ -1,0 +1,173 @@
+
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Підключення Telegram — GigiGram</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #17212b;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+    .card {
+      max-width: 420px;
+      margin: 50px auto;
+      padding: 25px;
+      background: #232e3c;
+      border-radius: 18px;
+    }
+    h2 { color: #55a8e8; }
+    input, button {
+      width: 100%;
+      padding: 14px;
+      margin: 8px 0;
+      border: 0;
+      border-radius: 9px;
+      font-size: 16px;
+    }
+    input { background: #17212b; color: white; }
+    button {
+      background: #3390ec;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .5; }
+    .status { color: #a9c5dc; margin-top: 15px; }
+    .section { margin-top: 24px; }
+    small { color: #b5c6d5; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h2>GigiGram</h2>
+    <p>Підключення власного Telegram-акаунта</p>
+
+    <div class="section">
+      <label>Ключ доступу до сервера</label>
+      <input id="accessKey" type="password"
+        placeholder="APP_ACCESS_KEY"
+        autocomplete="off">
+      <small>Введи ключ, який сам створив у Render.</small>
+    </div>
+
+    <div class="section">
+      <label>Номер телефону</label>
+      <input id="phone" type="tel" placeholder="+380XXXXXXXXX">
+      <button id="sendCode">Отримати код Telegram</button>
+    </div>
+
+    <div class="section">
+      <label>Код підтвердження</label>
+      <input id="code" inputmode="numeric"
+        autocomplete="one-time-code" placeholder="Код із Telegram">
+      <button id="verifyCode">Підтвердити код</button>
+    </div>
+
+    <div class="section">
+      <label>Пароль двоетапної перевірки</label>
+      <input id="password" type="password"
+        autocomplete="off" placeholder="Якщо Telegram його попросить">
+      <button id="verifyPassword">Підтвердити пароль</button>
+    </div>
+
+    <p class="status" id="status">Очікування підключення...</p>
+  </main>
+
+<script>
+const API = "https://gigigram-backend-2026.onrender.com";
+
+const $ = id => document.getElementById(id);
+let accessKey = "";
+
+async function request(endpoint, data) {
+  accessKey = $("accessKey").value.trim();
+
+  if (!accessKey) {
+    throw new Error("Введи ключ доступу до сервера.");
+  }
+
+  const response = await fetch(API + endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + accessKey
+    },
+    body: JSON.stringify(data)
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.error || "Помилка сервера");
+  }
+
+  return result;
+}
+
+function show(message) {
+  $("status").textContent = message;
+}
+
+$("sendCode").onclick = async () => {
+  try {
+    $("sendCode").disabled = true;
+    show("Запитуємо код...");
+    const result = await request("/api/auth/send-code", {
+      phone: $("phone").value.trim()
+    });
+    show(result.message || "Запит виконано.");
+  } catch (error) {
+    show(error.message);
+  } finally {
+    $("sendCode").disabled = false;
+  }
+};
+
+$("verifyCode").onclick = async () => {
+  try {
+    $("verifyCode").disabled = true;
+    const result = await request("/api/auth/verify-code", {
+      code: $("code").value.trim()
+    });
+
+    if (result.needsPassword) {
+      show("Telegram просить пароль двоетапної перевірки.");
+    } else if (result.telegramConnected) {
+      show("Telegram підключено!");
+    } else {
+      show("Перевір результат входу.");
+    }
+  } catch (error) {
+    show(error.message);
+  } finally {
+    $("verifyCode").disabled = false;
+  }
+};
+
+$("verifyPassword").onclick = async () => {
+  try {
+    $("verifyPassword").disabled = true;
+    const result = await request("/api/auth/verify-password", {
+      password: $("password").value
+    });
+
+    if (result.telegramConnected) {
+      $("password").value = "";
+      $("code").value = "";
+      show("Telegram успішно підключено!");
+    }
+  } catch (error) {
+    show(error.message);
+  } finally {
+    $("verifyPassword").disabled = false;
+  }
+};
+</script>
+</body>
+</html>
