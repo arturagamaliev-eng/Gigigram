@@ -3,7 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const crypto = require("crypto");
 const { Pool } = require("pg");
-const { TelegramClient, Api } = require("telegram");
+const { TelegramClient, Api, events, utils } = require("telegram");
 const { StringSession } = require("telegram/sessions");
 const { computeCheck } = require("telegram/Password");
 
@@ -49,6 +49,7 @@ let client = null;
 let pendingPhone = null;
 let pendingCodeHash = null;
 let telegramConnected = false;
+let handlersAttached = false;
 
 const loginAttempts = new Map();
 
@@ -107,13 +108,7 @@ function validToken(token) {
     .update(parts[0])
     .digest();
 
-  let actual;
-
-  try {
-    actual = Buffer.from(parts[1], "base64url");
-  } catch {
-    return false;
-  }
+  const actual = Buffer.from(parts[1], "base64url");
 
   if (
     actual.length !== expected.length ||
@@ -151,9 +146,7 @@ function readCookie(req, name) {
 }
 
 function requireAccess(req, res, next) {
-  const token = readCookie(req, COOKIE);
-
-  if (!validToken(token)) {
+  if (!validToken(readCookie(req, COOKIE))) {
     return res.status(401).json({ error: "Access denied" });
   }
 
@@ -171,6 +164,76 @@ function checkOrigin(req, res, next) {
 }
 
 app.use("/api", checkOrigin);
+
+// Архівування повідомлення
+async function archiveMessage(chatId, message) {
+  if (!chatId || !message || !message.id) return;
+
+  await pool.query(
+    `INSERT INTO gigigram_message_archive
+      (chat_id, message_id, message_text, message_date, outgoing, deleted)
+     VALUES ($1, $2, $3, $4, $5, FALSE)
+     ON CONFLICT (chat_id, message_id)
+     DO UPDATE SET
+       message_text = EXCLUDED.message_text,
+       message_date = EXCLUDED.message_date,
+       outgoing = EXCLUDED.outgoing`,
+    [
+      String(chatId),
+      String(message.id),
+      message.message || "",
+      message.date || null,
+      Boolean(message.out)
+    ]
+  );
+}
+
+// Слухач нових повідомлень і подій видалення
+function attachTelegramHandlers() {
+  if (!client || handlersAttached) return;
+
+  handlersAttached = true;
+
+  client.addEventHandler(async update => {
+    try {
+      const name = update.className;
+
+      // Нове повідомлення
+      if (
+        name === "UpdateNewMessage" ||
+        name === "UpdateNewChannelMessage"
+      ) {
+        const message = update.message;
+
+        if (message && message.peerId) {
+          const chatId = utils.getPeerId(message.peerId);
+
+          await archiveMessage(chatId, message);
+        }
+      }
+
+      // Видалення повідомлень у каналах і супергрупах
+      if (name === "UpdateDeleteChannelMessages") {
+        const peer = new Api.PeerChannel({
+          channelId: update.channelId
+        });
+
+        const chatId = utils.getPeerId(peer);
+
+        for (const id of update.messages || []) {
+          await pool.query(
+            `UPDATE gigigram_message_archive
+             SET deleted = TRUE
+             WHERE chat_id = $1 AND message_id = $2`,
+            [String(chatId), String(id)]
+          );
+        }
+      }
+    } catch (error) {
+      console.error("Telegram update error:", error.message);
+    }
+  }, new events.Raw({}));
+}
 
 // Статус
 app.get("/api/status", (req, res) => {
@@ -251,6 +314,8 @@ app.post("/api/auth/send-code", requireAccess, async (req, res) => {
     if (client) {
       await client.disconnect().catch(() => {});
     }
+
+    handlersAttached = false;
 
     client = new TelegramClient(
       new StringSession(""),
@@ -387,7 +452,7 @@ app.get("/api/telegram/dialogs", requireAccess, async (req, res) => {
   }
 });
 
-// Повідомлення вибраного чату
+// Повідомлення чату та архів
 app.get("/api/telegram/messages/:id", requireAccess, async (req, res) => {
   try {
     if (!client || !telegramConnected) {
@@ -407,9 +472,50 @@ app.get("/api/telegram/messages/:id", requireAccess, async (req, res) => {
       return res.status(404).json({ error: "Chat not found" });
     }
 
-    const messages = await client.getMessages(dialog.entity, {
+    const liveMessages = await client.getMessages(dialog.entity, {
       limit: 50
     });
+
+    for (const message of liveMessages) {
+      await archiveMessage(chatId, message);
+    }
+
+    const archived = await pool.query(
+      `SELECT message_id, message_text, message_date,
+              outgoing, deleted
+       FROM gigigram_message_archive
+       WHERE chat_id = $1
+       ORDER BY message_date ASC NULLS LAST
+       LIMIT 200`,
+      [chatId]
+    );
+
+    const messageMap = new Map();
+
+    for (const row of archived.rows) {
+      messageMap.set(String(row.message_id), {
+        id: String(row.message_id),
+        text: row.message_text,
+        date: row.message_date ? Number(row.message_date) : null,
+        outgoing: row.outgoing,
+        deleted: row.deleted,
+        hasMedia: false
+      });
+    }
+
+    for (const message of liveMessages) {
+      messageMap.set(String(message.id), {
+        id: String(message.id),
+        text: message.message || "",
+        date: message.date || null,
+        outgoing: Boolean(message.out),
+        deleted: false,
+        hasMedia: Boolean(message.media)
+      });
+    }
+
+    const messages = Array.from(messageMap.values())
+      .sort((a, b) => (a.date || 0) - (b.date || 0));
 
     res.json({
       success: true,
@@ -417,18 +523,61 @@ app.get("/api/telegram/messages/:id", requireAccess, async (req, res) => {
         id: chatId,
         title: dialog.title || "Без назви"
       },
-      messages: messages.map(message => ({
-        id: String(message.id),
-        text: message.message || "",
-        date: message.date || null,
-        outgoing: Boolean(message.out),
-        senderId: message.senderId ? String(message.senderId) : null,
-        hasMedia: Boolean(message.media)
-      })).reverse()
+      messages
     });
   } catch (error) {
     console.error("Messages error:", error.message);
     res.status(500).json({ error: "Could not load messages" });
+  }
+});
+
+// Надсилання повідомлення
+app.post("/api/telegram/send", requireAccess, async (req, res) => {
+  try {
+    if (!client || !telegramConnected) {
+      return res.status(400).json({ error: "Telegram is not connected" });
+    }
+
+    const chatId = String(req.body.chatId || "");
+    const text = String(req.body.text || "").trim();
+
+    if (!/^-?\d+$/.test(chatId)) {
+      return res.status(400).json({ error: "Invalid chat ID" });
+    }
+
+    if (!text || text.length > 4096) {
+      return res.status(400).json({
+        error: "Message must contain 1–4096 characters"
+      });
+    }
+
+    const dialogs = await client.getDialogs({ limit: 100 });
+    const dialog = dialogs.find(item => String(item.id) === chatId);
+
+    if (!dialog || !dialog.entity) {
+      return res.status(404).json({ error: "Chat not found" });
+    }
+
+    const sent = await client.sendMessage(dialog.entity, {
+      message: text
+    });
+
+    await archiveMessage(chatId, sent);
+
+    res.json({
+      success: true,
+      message: {
+        id: String(sent.id),
+        text: sent.message || text,
+        date: sent.date || Math.floor(Date.now() / 1000),
+        outgoing: true,
+        deleted: false,
+        hasMedia: Boolean(sent.media)
+      }
+    });
+  } catch (error) {
+    console.error("Send message error:", error.message);
+    res.status(500).json({ error: "Could not send message" });
   }
 });
 
@@ -451,6 +600,8 @@ async function saveTelegramSession() {
   pendingPhone = null;
   pendingCodeHash = null;
   telegramConnected = true;
+
+  attachTelegramHandlers();
 }
 
 // Відновлення сесії
@@ -480,6 +631,7 @@ async function restoreTelegramSession() {
   await client.getMe();
 
   telegramConnected = true;
+  attachTelegramHandlers();
 }
 
 // Запуск
@@ -490,6 +642,18 @@ async function start() {
       session_data TEXT NOT NULL,
       session_iv TEXT NOT NULL,
       session_tag TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS gigigram_message_archive (
+      chat_id TEXT NOT NULL,
+      message_id TEXT NOT NULL,
+      message_text TEXT NOT NULL DEFAULT '',
+      message_date BIGINT,
+      outgoing BOOLEAN NOT NULL DEFAULT FALSE,
+      deleted BOOLEAN NOT NULL DEFAULT FALSE,
+      PRIMARY KEY (chat_id, message_id)
     )
   `);
 
