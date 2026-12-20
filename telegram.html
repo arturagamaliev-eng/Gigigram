@@ -2,246 +2,219 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GigiGram — Вхід</title>
-  <style>
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      padding: 20px;
-      background: #17212b;
-      color: white;
-      font-family: Arial, sans-serif;
-    }
-
-    .card {
-      max-width: 420px;
-      margin: 50px auto;
-      padding: 25px;
-      background: #232e3c;
-      border-radius: 18px;
-    }
-
-    h2 { color: #55a8e8; }
-
-    input, button {
-      width: 100%;
-      padding: 14px;
-      margin: 8px 0;
-      border: 0;
-      border-radius: 9px;
-      font-size: 16px;
-    }
-
-    input {
-      background: #17212b;
-      color: white;
-    }
-
-    button {
-      background: #3390ec;
-      color: white;
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    button:disabled { opacity: .5; }
-
-    .section { margin-top: 24px; }
-    .status { color: #a9c5dc; margin-top: 15px; }
-    small { color: #b5c6d5; }
-
-    [hidden] { display: none !important; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GigiGram</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17212b;color:#fff;font-family:Arial,sans-serif}
+button,input{font:inherit}
+button{cursor:pointer}
+#login{max-width:400px;margin:70px auto;padding:24px;background:#232e3c;border-radius:15px}
+input{width:100%;padding:13px;border:0;border-radius:9px;background:#17212b;color:white;margin:8px 0}
+button{border:0;border-radius:9px;padding:12px;background:#3390ec;color:white;font-weight:bold}
+#app{display:none;height:100dvh}
+.sidebar{width:100%;height:100%;display:flex;flex-direction:column}
+.header{height:60px;padding:10px 15px;display:flex;align-items:center;justify-content:space-between;background:#17212b;border-bottom:1px solid #263747}
+.logo{font-size:21px;font-weight:bold;color:#55a8e8}
+.search{padding:10px 12px;background:#17212b}
+.search input{margin:0;background:#242f3d}
+.tabs{display:flex;gap:8px;padding:8px 12px;overflow-x:auto}
+.tabs button{background:#263747;color:#b8c9d8;white-space:nowrap}
+.tabs button.active{background:#3390ec;color:white}
+#chatList{overflow-y:auto;flex:1}
+.chat{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #263747;cursor:pointer}
+.chat:active{background:#263747}
+.avatar{width:48px;height:48px;border-radius:50%;background:#3390ec;display:grid;place-items:center;font-size:20px;font-weight:bold;flex-shrink:0}
+.details{min-width:0;flex:1}
+.chatTitle{font-weight:bold;margin-bottom:6px}
+.last{color:#9db0c2;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{text-align:right;color:#8fa5b8;font-size:12px}
+.badge{background:#3390ec;color:white;border-radius:20px;padding:3px 7px;margin-top:6px;display:inline-block}
+.status{padding:12px;text-align:center;color:#9db0c2;font-size:13px}
+#empty{text-align:center;color:#9db0c2;padding:35px 15px}
+[hidden]{display:none!important}
+</style>
 </head>
-
 <body>
-  <main class="card">
-    <h2>GigiGram</h2>
-    <p>Особистий доступ до GigiGram</p>
 
-    <section id="loginSection">
-      <h3>Захищений вхід</h3>
-      <label>Твій секретний ключ</label>
-      <input
-        id="accessKey"
-        type="password"
-        placeholder="Введи секретний ключ"
-        autocomplete="current-password"
-      >
-      <button id="loginButton">Увійти</button>
-    </section>
+<section id="login">
+<h2>GigiGram</h2>
+<p>Особистий доступ</p>
+<input id="accessKey" type="password" placeholder="Секретний ключ">
+<button id="loginButton" style="width:100%">Увійти</button>
+<p id="loginStatus"></p>
+</section>
 
-    <section id="telegramSection" hidden>
-      <h3>Підключення Telegram</h3>
+<main id="app">
+<div class="sidebar">
+<header class="header">
+<div class="logo">GigiGram</div>
+<div>
+<button id="refresh">↻</button>
+<button id="logout">Вийти</button>
+</div>
+</header>
 
-      <div class="section">
-        <label>Номер телефону</label>
-        <input id="phone" type="tel" placeholder="+380XXXXXXXXX">
-        <button id="sendCode">Отримати код Telegram</button>
-      </div>
+<div class="search">
+<input id="search" placeholder="Пошук чатів">
+</div>
 
-      <div class="section">
-        <label>Код Telegram</label>
-        <input id="code" inputmode="numeric"
-          autocomplete="one-time-code" placeholder="Код підтвердження">
-        <button id="verifyCode">Підтвердити код</button>
-      </div>
+<nav class="tabs">
+<button class="active" data-filter="all">Усі</button>
+<button data-filter="private">Особисті</button>
+<button data-filter="group">Групи</button>
+<button data-filter="channel">Канали</button>
+</nav>
 
-      <div class="section">
-        <label>Пароль двоетапної перевірки</label>
-        <input id="password" type="password"
-          autocomplete="off" placeholder="Якщо Telegram попросить">
-        <button id="verifyPassword">Підтвердити пароль</button>
-      </div>
-
-      <button id="logoutButton">Вийти</button>
-    </section>
-
-    <p class="status" id="status">Перевірка доступу...</p>
-  </main>
+<div id="chatList"></div>
+<div id="empty" hidden>Чатів поки немає</div>
+<div class="status" id="status">Завантаження...</div>
+</div>
+</main>
 
 <script>
-const API = "https://gigigram-backend-2026.onrender.com";
+const API="https://gigigram-backend-2026.onrender.com";
+const $=id=>document.getElementById(id);
 
-const $ = id => document.getElementById(id);
+let chats=[];
+let filter="all";
 
-async function request(endpoint, data = {}, method = "POST") {
-  const response = await fetch(API + endpoint, {
-    method,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: method === "GET" ? undefined : JSON.stringify(data)
-  });
-
-  const result = await response.json();
-
-  if (!response.ok) {
-    throw new Error(result.error || "Помилка сервера");
-  }
-
-  return result;
+async function request(path,data={},method="POST"){
+ const response=await fetch(API+path,{
+  method,
+  credentials:"include",
+  headers:{"Content-Type":"application/json"},
+  body:method==="GET"?undefined:JSON.stringify(data)
+ });
+ const result=await response.json();
+ if(!response.ok)throw new Error(result.error||"Помилка сервера");
+ return result;
 }
 
-function show(message) {
-  $("status").textContent = message;
+function showLogin(){
+ $("login").style.display="block";
+ $("app").style.display="none";
 }
 
-function openTelegram() {
-  $("loginSection").hidden = true;
-  $("telegramSection").hidden = false;
+function showApp(){
+ $("login").style.display="none";
+ $("app").style.display="block";
 }
 
-function openLogin() {
-  $("loginSection").hidden = false;
-  $("telegramSection").hidden = true;
+async function checkAccess(){
+ try{
+  await request("/api/access/check",{},"GET");
+  showApp();
+  await loadChats();
+ }catch{
+  showLogin();
+  $("loginStatus").textContent="Введи секретний ключ.";
+ }
 }
 
-async function checkAccess() {
-  try {
-    await request("/api/access/check", {}, "GET");
-    openTelegram();
-    show("Доступ підтверджено.");
-  } catch {
-    openLogin();
-    show("Введи секретний ключ для входу.");
-  }
-}
-
-$("loginButton").onclick = async () => {
-  try {
-    $("loginButton").disabled = true;
-    show("Перевіряємо ключ...");
-
-    const key = $("accessKey").value;
-
-    if (!key) {
-      throw new Error("Введи секретний ключ.");
-    }
-
-    await request("/api/access/login", { key });
-
-    $("accessKey").value = "";
-    openTelegram();
-    show("Успішний вхід!");
-  } catch (error) {
-    show(error.message);
-  } finally {
-    $("loginButton").disabled = false;
-  }
+$("loginButton").onclick=async()=>{
+ try{
+  $("loginButton").disabled=true;
+  $("loginStatus").textContent="Перевірка...";
+  await request("/api/access/login",{key:$("accessKey").value});
+  $("accessKey").value="";
+  await checkAccess();
+ }catch(e){
+  $("loginStatus").textContent=e.message;
+ }finally{
+  $("loginButton").disabled=false;
+ }
 };
 
-$("sendCode").onclick = async () => {
-  try {
-    $("sendCode").disabled = true;
-    show("Запитуємо код Telegram...");
+async function loadChats(){
+ $("status").textContent="Завантаження чатів...";
+ $("chatList").innerHTML="";
+ try{
+  const result=await request("/api/telegram/dialogs",{},"GET");
+  chats=result.chats||[];
+  renderChats();
+  $("status").textContent="Завантажено чатів: "+chats.length;
+ }catch(e){
+  $("status").textContent=e.message;
+ }
+}
 
-    await request("/api/auth/send-code", {
-      phone: $("phone").value.trim()
-    });
+function renderChats(){
+ const query=$("search").value.toLowerCase();
+ const filtered=chats.filter(chat=>{
+  const matchesFilter=filter==="all"||chat.type===filter;
+  const matchesSearch=(chat.title||"").toLowerCase().includes(query);
+  return matchesFilter&&matchesSearch;
+ });
 
-    show("Запит на код надіслано.");
-  } catch (error) {
-    show(error.message);
-  } finally {
-    $("sendCode").disabled = false;
+ $("chatList").innerHTML="";
+ $("empty").hidden=filtered.length!==0;
+
+ filtered.forEach(chat=>{
+  const item=document.createElement("div");
+  item.className="chat";
+
+  const avatar=document.createElement("div");
+  avatar.className="avatar";
+  avatar.textContent=(chat.title||"?").trim().charAt(0).toUpperCase();
+
+  const details=document.createElement("div");
+  details.className="details";
+
+  const title=document.createElement("div");
+  title.className="chatTitle";
+  title.textContent=chat.title||"Без назви";
+
+  const last=document.createElement("div");
+  last.className="last";
+  last.textContent=chat.lastMessage||"Немає повідомлень";
+
+  details.append(title,last);
+
+  const meta=document.createElement("div");
+  meta.className="meta";
+
+  if(chat.lastDate){
+   meta.textContent=new Date(chat.lastDate*1000).toLocaleDateString("uk-UA");
   }
-};
 
-$("verifyCode").onclick = async () => {
-  try {
-    $("verifyCode").disabled = true;
-    show("Перевіряємо код...");
-
-    const result = await request("/api/auth/verify-code", {
-      code: $("code").value.trim()
-    });
-
-    if (result.needsPassword) {
-      show("Потрібен пароль двоетапної перевірки Telegram.");
-    } else if (result.telegramConnected) {
-      show("Telegram успішно підключено!");
-    }
-  } catch (error) {
-    show(error.message);
-  } finally {
-    $("verifyCode").disabled = false;
+  if(chat.unreadCount>0){
+   const badge=document.createElement("span");
+   badge.className="badge";
+   badge.textContent=chat.unreadCount;
+   meta.appendChild(badge);
   }
-};
 
-$("verifyPassword").onclick = async () => {
-  try {
-    $("verifyPassword").disabled = true;
-    show("Перевіряємо пароль...");
+  item.append(avatar,details,meta);
+  item.onclick=()=>openChat(chat);
+  $("chatList").appendChild(item);
+ });
+}
 
-    const result = await request("/api/auth/verify-password", {
-      password: $("password").value
-    });
+function openChat(chat){
+ $("status").textContent="Обрано: "+chat.title+
+ " — перегляд переписки буде додано наступним етапом.";
+}
 
-    if (result.telegramConnected) {
-      $("password").value = "";
-      $("code").value = "";
-      show("Telegram успішно підключено!");
-    }
-  } catch (error) {
-    show(error.message);
-  } finally {
-    $("verifyPassword").disabled = false;
-  }
-};
+$("search").addEventListener("input",renderChats);
+$("refresh").onclick=loadChats;
 
-$("logoutButton").onclick = async () => {
-  try {
-    await request("/api/access/logout");
-    openLogin();
-    show("Ти вийшов із GigiGram.");
-  } catch (error) {
-    show(error.message);
-  }
+document.querySelectorAll(".tabs button").forEach(button=>{
+ button.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+  button.classList.add("active");
+  filter=button.dataset.filter;
+  renderChats();
+ };
+});
+
+$("logout").onclick=async()=>{
+ try{
+  await request("/api/access/logout");
+ }catch{}
+ showLogin();
+ $("loginStatus").textContent="Ти вийшов із GigiGram.";
 };
 
 checkAccess();
