@@ -4,9 +4,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Підключення Telegram — GigiGram</title>
+  <title>GigiGram — Вхід</title>
   <style>
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       padding: 20px;
@@ -14,6 +15,7 @@
       color: white;
       font-family: Arial, sans-serif;
     }
+
     .card {
       max-width: 420px;
       margin: 50px auto;
@@ -21,7 +23,9 @@
       background: #232e3c;
       border-radius: 18px;
     }
+
     h2 { color: #55a8e8; }
+
     input, button {
       width: 100%;
       padding: 14px;
@@ -30,75 +34,88 @@
       border-radius: 9px;
       font-size: 16px;
     }
-    input { background: #17212b; color: white; }
+
+    input {
+      background: #17212b;
+      color: white;
+    }
+
     button {
       background: #3390ec;
       color: white;
       font-weight: bold;
       cursor: pointer;
     }
+
     button:disabled { opacity: .5; }
-    .status { color: #a9c5dc; margin-top: 15px; }
+
     .section { margin-top: 24px; }
+    .status { color: #a9c5dc; margin-top: 15px; }
     small { color: #b5c6d5; }
+
+    [hidden] { display: none !important; }
   </style>
 </head>
+
 <body>
   <main class="card">
     <h2>GigiGram</h2>
-    <p>Підключення власного Telegram-акаунта</p>
+    <p>Особистий доступ до GigiGram</p>
 
-    <div class="section">
-      <label>Ключ доступу до сервера</label>
-      <input id="accessKey" type="password"
-        placeholder="APP_ACCESS_KEY"
-        autocomplete="off">
-      <small>Введи ключ, який сам створив у Render.</small>
-    </div>
+    <section id="loginSection">
+      <h3>Захищений вхід</h3>
+      <label>Твій секретний ключ</label>
+      <input
+        id="accessKey"
+        type="password"
+        placeholder="Введи секретний ключ"
+        autocomplete="current-password"
+      >
+      <button id="loginButton">Увійти</button>
+    </section>
 
-    <div class="section">
-      <label>Номер телефону</label>
-      <input id="phone" type="tel" placeholder="+380XXXXXXXXX">
-      <button id="sendCode">Отримати код Telegram</button>
-    </div>
+    <section id="telegramSection" hidden>
+      <h3>Підключення Telegram</h3>
 
-    <div class="section">
-      <label>Код підтвердження</label>
-      <input id="code" inputmode="numeric"
-        autocomplete="one-time-code" placeholder="Код із Telegram">
-      <button id="verifyCode">Підтвердити код</button>
-    </div>
+      <div class="section">
+        <label>Номер телефону</label>
+        <input id="phone" type="tel" placeholder="+380XXXXXXXXX">
+        <button id="sendCode">Отримати код Telegram</button>
+      </div>
 
-    <div class="section">
-      <label>Пароль двоетапної перевірки</label>
-      <input id="password" type="password"
-        autocomplete="off" placeholder="Якщо Telegram його попросить">
-      <button id="verifyPassword">Підтвердити пароль</button>
-    </div>
+      <div class="section">
+        <label>Код Telegram</label>
+        <input id="code" inputmode="numeric"
+          autocomplete="one-time-code" placeholder="Код підтвердження">
+        <button id="verifyCode">Підтвердити код</button>
+      </div>
 
-    <p class="status" id="status">Очікування підключення...</p>
+      <div class="section">
+        <label>Пароль двоетапної перевірки</label>
+        <input id="password" type="password"
+          autocomplete="off" placeholder="Якщо Telegram попросить">
+        <button id="verifyPassword">Підтвердити пароль</button>
+      </div>
+
+      <button id="logoutButton">Вийти</button>
+    </section>
+
+    <p class="status" id="status">Перевірка доступу...</p>
   </main>
 
 <script>
 const API = "https://gigigram-backend-2026.onrender.com";
 
 const $ = id => document.getElementById(id);
-let accessKey = "";
 
-async function request(endpoint, data) {
-  accessKey = $("accessKey").value.trim();
-
-  if (!accessKey) {
-    throw new Error("Введи ключ доступу до сервера.");
-  }
-
+async function request(endpoint, data = {}, method = "POST") {
   const response = await fetch(API + endpoint, {
-    method: "POST",
+    method,
+    credentials: "include",
     headers: {
-      "Content-Type": "application/json",
-      "Authorization": "Bearer " + accessKey
+      "Content-Type": "application/json"
     },
-    body: JSON.stringify(data)
+    body: method === "GET" ? undefined : JSON.stringify(data)
   });
 
   const result = await response.json();
@@ -114,14 +131,60 @@ function show(message) {
   $("status").textContent = message;
 }
 
+function openTelegram() {
+  $("loginSection").hidden = true;
+  $("telegramSection").hidden = false;
+}
+
+function openLogin() {
+  $("loginSection").hidden = false;
+  $("telegramSection").hidden = true;
+}
+
+async function checkAccess() {
+  try {
+    await request("/api/access/check", {}, "GET");
+    openTelegram();
+    show("Доступ підтверджено.");
+  } catch {
+    openLogin();
+    show("Введи секретний ключ для входу.");
+  }
+}
+
+$("loginButton").onclick = async () => {
+  try {
+    $("loginButton").disabled = true;
+    show("Перевіряємо ключ...");
+
+    const key = $("accessKey").value;
+
+    if (!key) {
+      throw new Error("Введи секретний ключ.");
+    }
+
+    await request("/api/access/login", { key });
+
+    $("accessKey").value = "";
+    openTelegram();
+    show("Успішний вхід!");
+  } catch (error) {
+    show(error.message);
+  } finally {
+    $("loginButton").disabled = false;
+  }
+};
+
 $("sendCode").onclick = async () => {
   try {
     $("sendCode").disabled = true;
-    show("Запитуємо код...");
-    const result = await request("/api/auth/send-code", {
+    show("Запитуємо код Telegram...");
+
+    await request("/api/auth/send-code", {
       phone: $("phone").value.trim()
     });
-    show(result.message || "Запит виконано.");
+
+    show("Запит на код надіслано.");
   } catch (error) {
     show(error.message);
   } finally {
@@ -132,16 +195,16 @@ $("sendCode").onclick = async () => {
 $("verifyCode").onclick = async () => {
   try {
     $("verifyCode").disabled = true;
+    show("Перевіряємо код...");
+
     const result = await request("/api/auth/verify-code", {
       code: $("code").value.trim()
     });
 
     if (result.needsPassword) {
-      show("Telegram просить пароль двоетапної перевірки.");
+      show("Потрібен пароль двоетапної перевірки Telegram.");
     } else if (result.telegramConnected) {
-      show("Telegram підключено!");
-    } else {
-      show("Перевір результат входу.");
+      show("Telegram успішно підключено!");
     }
   } catch (error) {
     show(error.message);
@@ -153,6 +216,8 @@ $("verifyCode").onclick = async () => {
 $("verifyPassword").onclick = async () => {
   try {
     $("verifyPassword").disabled = true;
+    show("Перевіряємо пароль...");
+
     const result = await request("/api/auth/verify-password", {
       password: $("password").value
     });
@@ -168,6 +233,18 @@ $("verifyPassword").onclick = async () => {
     $("verifyPassword").disabled = false;
   }
 };
+
+$("logoutButton").onclick = async () => {
+  try {
+    await request("/api/access/logout");
+    openLogin();
+    show("Ти вийшов із GigiGram.");
+  } catch (error) {
+    show(error.message);
+  }
+};
+
+checkAccess();
 </script>
 </body>
 </html>
