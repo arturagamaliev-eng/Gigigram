@@ -37,22 +37,19 @@ app.use(cors({
 
 app.use(express.json({ limit: "20kb" }));
 
+const COOKIE = "gigigram_auth";
+const SESSION_HOURS = 12;
+
 let client = null;
 let pendingPhone = null;
 let pendingCodeHash = null;
 let telegramConnected = false;
 
-const COOKIE = "gigigram_auth";
-const SESSION_HOURS = 12;
 const loginAttempts = new Map();
 
 function encryptSession(value) {
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv(
-    "aes-256-gcm",
-    encryptionKey,
-    iv
-  );
+  const cipher = crypto.createCipheriv("aes-256-gcm", encryptionKey, iv);
 
   const encrypted = Buffer.concat([
     cipher.update(value, "utf8"),
@@ -113,8 +110,10 @@ function validToken(token) {
     return false;
   }
 
-  if (actual.length !== expected.length ||
-      !crypto.timingSafeEqual(actual, expected)) {
+  if (
+    actual.length !== expected.length ||
+    !crypto.timingSafeEqual(actual, expected)
+  ) {
     return false;
   }
 
@@ -181,7 +180,6 @@ app.get("/api/status", (req, res) => {
   });
 });
 
-// Вхід за спеціальним ключем
 app.post("/api/access/login", (req, res) => {
   const ip = req.ip;
   const now = Date.now();
@@ -189,7 +187,10 @@ app.post("/api/access/login", (req, res) => {
   let attempt = loginAttempts.get(ip);
 
   if (!attempt || now > attempt.until) {
-    attempt = { count: 0, until: now + 15 * 60 * 1000 };
+    attempt = {
+      count: 0,
+      until: now + 15 * 60 * 1000
+    };
   }
 
   if (attempt.count >= 5) {
@@ -220,7 +221,7 @@ app.post("/api/access/login", (req, res) => {
   res.cookie(COOKIE, makeToken(), {
     httpOnly: true,
     secure: true,
-    sameSite: "lax",
+    sameSite: "none",
     path: "/",
     maxAge: SESSION_HOURS * 60 * 60 * 1000
   });
@@ -228,24 +229,21 @@ app.post("/api/access/login", (req, res) => {
   res.json({ success: true });
 });
 
-// Вихід
 app.post("/api/access/logout", (req, res) => {
   res.clearCookie(COOKIE, {
     httpOnly: true,
     secure: true,
-    sameSite: "lax",
+    sameSite: "none",
     path: "/"
   });
 
   res.json({ success: true });
 });
 
-// Перевірка доступу
 app.get("/api/access/check", requireAccess, (req, res) => {
   res.json({ authorized: true });
 });
 
-// Запит Telegram-коду
 app.post("/api/auth/send-code", requireAccess, async (req, res) => {
   try {
     const phone = String(req.body.phone || "").trim();
@@ -287,7 +285,6 @@ app.post("/api/auth/send-code", requireAccess, async (req, res) => {
   }
 });
 
-// Підтвердження Telegram-коду
 app.post("/api/auth/verify-code", requireAccess, async (req, res) => {
   try {
     if (!client || !pendingPhone || !pendingCodeHash) {
@@ -332,7 +329,6 @@ app.post("/api/auth/verify-code", requireAccess, async (req, res) => {
   }
 });
 
-// Підтвердження двоетапного пароля Telegram
 app.post("/api/auth/verify-password", requireAccess, async (req, res) => {
   try {
     if (!client) {
@@ -350,7 +346,6 @@ app.post("/api/auth/verify-password", requireAccess, async (req, res) => {
     }
 
     await client.checkPassword(password);
-
     await saveTelegramSession();
 
     res.json({
