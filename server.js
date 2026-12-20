@@ -154,9 +154,7 @@ function requireAccess(req, res, next) {
   const token = readCookie(req, COOKIE);
 
   if (!validToken(token)) {
-    return res.status(401).json({
-      error: "Access denied"
-    });
+    return res.status(401).json({ error: "Access denied" });
   }
 
   next();
@@ -166,9 +164,7 @@ function checkOrigin(req, res, next) {
   const origin = req.headers.origin;
 
   if (origin && origin !== FRONTEND) {
-    return res.status(403).json({
-      error: "Invalid origin"
-    });
+    return res.status(403).json({ error: "Invalid origin" });
   }
 
   next();
@@ -176,7 +172,7 @@ function checkOrigin(req, res, next) {
 
 app.use("/api", checkOrigin);
 
-// Статус сервера
+// Статус
 app.get("/api/status", (req, res) => {
   res.json({
     online: true,
@@ -186,7 +182,7 @@ app.get("/api/status", (req, res) => {
   });
 });
 
-// Вхід за секретним ключем
+// Вхід
 app.post("/api/access/login", (req, res) => {
   const ip = req.ip;
   const now = Date.now();
@@ -194,33 +190,23 @@ app.post("/api/access/login", (req, res) => {
   let attempt = loginAttempts.get(ip);
 
   if (!attempt || now > attempt.until) {
-    attempt = {
-      count: 0,
-      until: now + 15 * 60 * 1000
-    };
+    attempt = { count: 0, until: now + 15 * 60 * 1000 };
   }
 
   if (attempt.count >= 5) {
-    return res.status(429).json({
-      error: "Too many attempts. Try later."
-    });
+    return res.status(429).json({ error: "Too many attempts. Try later." });
   }
 
-  const supplied = String(req.body.key || "");
-  const a = Buffer.from(supplied);
-  const b = Buffer.from(ACCESS_KEY);
+  const supplied = Buffer.from(String(req.body.key || ""));
+  const expected = Buffer.from(ACCESS_KEY);
 
-  const matches =
-    a.length === b.length &&
-    crypto.timingSafeEqual(a, b);
+  const matches = supplied.length === expected.length &&
+    crypto.timingSafeEqual(supplied, expected);
 
   if (!matches) {
     attempt.count++;
     loginAttempts.set(ip, attempt);
-
-    return res.status(401).json({
-      error: "Incorrect key"
-    });
+    return res.status(401).json({ error: "Incorrect key" });
   }
 
   loginAttempts.delete(ip);
@@ -259,9 +245,7 @@ app.post("/api/auth/send-code", requireAccess, async (req, res) => {
     const phone = String(req.body.phone || "").trim();
 
     if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
-      return res.status(400).json({
-        error: "Invalid phone number"
-      });
+      return res.status(400).json({ error: "Invalid phone number" });
     }
 
     if (client) {
@@ -288,10 +272,7 @@ app.post("/api/auth/send-code", requireAccess, async (req, res) => {
     res.json({ success: true });
   } catch (error) {
     console.error("Send code error:", error.message);
-
-    res.status(400).json({
-      error: "Could not request Telegram code"
-    });
+    res.status(400).json({ error: "Could not request Telegram code" });
   }
 });
 
@@ -299,17 +280,13 @@ app.post("/api/auth/send-code", requireAccess, async (req, res) => {
 app.post("/api/auth/verify-code", requireAccess, async (req, res) => {
   try {
     if (!client || !pendingPhone || !pendingCodeHash) {
-      return res.status(400).json({
-        error: "Request a code first"
-      });
+      return res.status(400).json({ error: "Request a code first" });
     }
 
     const code = String(req.body.code || "").trim();
 
     if (!/^\d{4,8}$/.test(code)) {
-      return res.status(400).json({
-        error: "Invalid code"
-      });
+      return res.status(400).json({ error: "Invalid code" });
     }
 
     await client.invoke(new Api.auth.SignIn({
@@ -320,43 +297,30 @@ app.post("/api/auth/verify-code", requireAccess, async (req, res) => {
 
     await saveTelegramSession();
 
-    res.json({
-      success: true,
-      telegramConnected: true
-    });
+    res.json({ success: true, telegramConnected: true });
   } catch (error) {
     const errorCode = error.errorMessage || error.message || "";
 
     if (errorCode.includes("SESSION_PASSWORD_NEEDED")) {
-      return res.json({
-        success: false,
-        needsPassword: true
-      });
+      return res.json({ success: false, needsPassword: true });
     }
 
     console.error("Telegram login error:", errorCode);
-
-    res.status(400).json({
-      error: "Telegram sign-in failed"
-    });
+    res.status(400).json({ error: "Telegram sign-in failed" });
   }
 });
 
-// Підтвердження двоетапного пароля
+// Двоетапний пароль
 app.post("/api/auth/verify-password", requireAccess, async (req, res) => {
   try {
     if (!client) {
-      return res.status(400).json({
-        error: "No pending login"
-      });
+      return res.status(400).json({ error: "No pending login" });
     }
 
     const passwordText = String(req.body.password || "");
 
     if (!passwordText || passwordText.length > 256) {
-      return res.status(400).json({
-        error: "Invalid password"
-      });
+      return res.status(400).json({ error: "Invalid password" });
     }
 
     const passwordInfo = await client.invoke(
@@ -374,38 +338,25 @@ app.post("/api/auth/verify-password", requireAccess, async (req, res) => {
 
     await saveTelegramSession();
 
-    res.json({
-      success: true,
-      telegramConnected: true
-    });
+    res.json({ success: true, telegramConnected: true });
   } catch (error) {
-    console.error(
-      "Telegram password error:",
-      error.errorMessage || error.message
-    );
-
-    res.status(400).json({
-      error: "Telegram password verification failed"
-    });
+    console.error("Telegram password error:", error.errorMessage || error.message);
+    res.status(400).json({ error: "Telegram password verification failed" });
   }
 });
 
-// Отримання списку Telegram-чатів
+// Список чатів
 app.get("/api/telegram/dialogs", requireAccess, async (req, res) => {
   try {
     if (!client || !telegramConnected) {
-      return res.status(400).json({
-        error: "Telegram is not connected"
-      });
+      return res.status(400).json({ error: "Telegram is not connected" });
     }
 
-    const dialogs = await client.getDialogs({
-      limit: 100
-    });
+    const dialogs = await client.getDialogs({ limit: 100 });
 
     const chats = dialogs.map(dialog => {
-      const message = dialog.message;
       const entity = dialog.entity;
+      const message = dialog.message;
 
       let type = "chat";
 
@@ -425,25 +376,59 @@ app.get("/api/telegram/dialogs", requireAccess, async (req, res) => {
         lastMessage: message
           ? (message.message || (message.media ? "Медіафайл" : ""))
           : "",
-        lastDate: message && message.date
-          ? message.date
-          : null,
-        username: entity && entity.username
-          ? entity.username
-          : null
+        lastDate: message && message.date ? message.date : null
       };
+    });
+
+    res.json({ success: true, chats });
+  } catch (error) {
+    console.error("Dialogs error:", error.message);
+    res.status(500).json({ error: "Could not load chats" });
+  }
+});
+
+// Повідомлення вибраного чату
+app.get("/api/telegram/messages/:id", requireAccess, async (req, res) => {
+  try {
+    if (!client || !telegramConnected) {
+      return res.status(400).json({ error: "Telegram is not connected" });
+    }
+
+    const chatId = String(req.params.id);
+
+    if (!/^-?\d+$/.test(chatId)) {
+      return res.status(400).json({ error: "Invalid chat ID" });
+    }
+
+    const dialogs = await client.getDialogs({ limit: 100 });
+    const dialog = dialogs.find(item => String(item.id) === chatId);
+
+    if (!dialog || !dialog.entity) {
+      return res.status(404).json({ error: "Chat not found" });
+    }
+
+    const messages = await client.getMessages(dialog.entity, {
+      limit: 50
     });
 
     res.json({
       success: true,
-      chats
+      chat: {
+        id: chatId,
+        title: dialog.title || "Без назви"
+      },
+      messages: messages.map(message => ({
+        id: String(message.id),
+        text: message.message || "",
+        date: message.date || null,
+        outgoing: Boolean(message.out),
+        senderId: message.senderId ? String(message.senderId) : null,
+        hasMedia: Boolean(message.media)
+      })).reverse()
     });
   } catch (error) {
-    console.error("Telegram dialogs error:", error.message);
-
-    res.status(500).json({
-      error: "Could not load Telegram chats"
-    });
+    console.error("Messages error:", error.message);
+    res.status(500).json({ error: "Could not load messages" });
   }
 });
 
@@ -497,7 +482,7 @@ async function restoreTelegramSession() {
   telegramConnected = true;
 }
 
-// Запуск сервера
+// Запуск
 async function start() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS gigigram_private_state (
@@ -514,10 +499,7 @@ async function start() {
   } catch (error) {
     telegramConnected = false;
     client = null;
-    console.error(
-      "Telegram session restore failed:",
-      error.message
-    );
+    console.error("Telegram session restore failed:", error.message);
   }
 
   app.listen(PORT, "0.0.0.0", () => {
