@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>GigiGram</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Меню">☰</button>
+      <div class="brand">GigiGram</div>
+      <button class="icon-btn" id="searchBtn" aria-label="Пошук">⌕</button>
+      <button class="icon-btn" id="moreBtn" aria-label="Додатково">⋮</button>
+    </header>
+
+    <section class="search-wrap" id="searchWrap" hidden>
+      <input id="searchInput" type="search" placeholder="Пошук чатів">
+    </section>
+
+    <nav class="tabs" aria-label="Розділи">
+      <button class="tab active" data-filter="all">Усі</button>
+      <button class="tab" data-filter="personal">Особисті</button>
+      <button class="tab" data-filter="groups">Групи</button>
+      <button class="tab" data-filter="channels">Канали</button>
+    </nav>
+
+    <section class="chat-list" id="chatList" aria-label="Список чатів"></section>
+
+    <button class="compose" id="composeBtn" aria-label="Нове повідомлення">✎</button>
+
+    <footer class="bottom-nav">
+      <button class="bottom-item selected"><span>▤</span>Чати</button>
+      <button class="bottom-item"><span>♧</span>Контакти</button>
+      <button class="bottom-item"><span>⚙</span>Налаштування</button>
+    </footer>
+  </main>
+
+  <aside class="drawer" id="drawer" hidden>
+    <div class="drawer-head">
+      <div class="profile-avatar">G</div>
+      <strong>GigiGram</strong>
+      <small>Вебклієнт Telegram</small>
+    </div>
+    <button class="drawer-row" data-action="deleted">▣　Історія видалених</button>
+    <button class="drawer-row" data-action="settings">⚙　Налаштування</button>
+    <button class="drawer-row" data-action="about">ⓘ　Про програму</button>
+    <button class="drawer-row" id="closeDrawer">Закрити меню</button>
+  </aside>
+  <div class="shade" id="shade" hidden></div>
+
+  <section class="chat-view" id="chatView" hidden>
+    <header class="chat-header">
+      <button class="icon-btn" id="backBtn">‹</button>
+      <div class="chat-head-avatar" id="headAvatar"></div>
+      <div class="chat-head-info"><strong id="headName"></strong><small id="headStatus">демо-режим</small></div>
+      <button class="icon-btn">⋮</button>
+    </header>
+    <div class="messages" id="messages"></div>
+    <form class="composer" id="messageForm">
+      <input id="messageInput" placeholder="Повідомлення" autocomplete="off">
+      <button type="submit">➤</button>
+    </form>
+  </section>
+
+  <dialog id="infoDialog">
+    <h3 id="dialogTitle"></h3>
+    <p id="dialogText"></p>
+    <button class="primary" id="dialogClose">Зрозуміло</button>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
