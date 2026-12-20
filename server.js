@@ -176,6 +176,7 @@ function checkOrigin(req, res, next) {
 
 app.use("/api", checkOrigin);
 
+// Статус сервера
 app.get("/api/status", (req, res) => {
   res.json({
     online: true,
@@ -185,6 +186,7 @@ app.get("/api/status", (req, res) => {
   });
 });
 
+// Вхід за секретним ключем
 app.post("/api/access/login", (req, res) => {
   const ip = req.ip;
   const now = Date.now();
@@ -234,6 +236,7 @@ app.post("/api/access/login", (req, res) => {
   res.json({ success: true });
 });
 
+// Вихід
 app.post("/api/access/logout", (req, res) => {
   res.clearCookie(COOKIE, {
     httpOnly: true,
@@ -245,10 +248,12 @@ app.post("/api/access/logout", (req, res) => {
   res.json({ success: true });
 });
 
+// Перевірка доступу
 app.get("/api/access/check", requireAccess, (req, res) => {
   res.json({ authorized: true });
 });
 
+// Запит коду Telegram
 app.post("/api/auth/send-code", requireAccess, async (req, res) => {
   try {
     const phone = String(req.body.phone || "").trim();
@@ -290,6 +295,7 @@ app.post("/api/auth/send-code", requireAccess, async (req, res) => {
   }
 });
 
+// Підтвердження коду
 app.post("/api/auth/verify-code", requireAccess, async (req, res) => {
   try {
     if (!client || !pendingPhone || !pendingCodeHash) {
@@ -336,6 +342,7 @@ app.post("/api/auth/verify-code", requireAccess, async (req, res) => {
   }
 });
 
+// Підтвердження двоетапного пароля
 app.post("/api/auth/verify-password", requireAccess, async (req, res) => {
   try {
     if (!client) {
@@ -383,6 +390,64 @@ app.post("/api/auth/verify-password", requireAccess, async (req, res) => {
   }
 });
 
+// Отримання списку Telegram-чатів
+app.get("/api/telegram/dialogs", requireAccess, async (req, res) => {
+  try {
+    if (!client || !telegramConnected) {
+      return res.status(400).json({
+        error: "Telegram is not connected"
+      });
+    }
+
+    const dialogs = await client.getDialogs({
+      limit: 100
+    });
+
+    const chats = dialogs.map(dialog => {
+      const message = dialog.message;
+      const entity = dialog.entity;
+
+      let type = "chat";
+
+      if (entity instanceof Api.User) {
+        type = "private";
+      } else if (entity instanceof Api.Chat) {
+        type = "group";
+      } else if (entity instanceof Api.Channel) {
+        type = entity.broadcast ? "channel" : "group";
+      }
+
+      return {
+        id: String(dialog.id),
+        title: dialog.title || "Без назви",
+        type,
+        unreadCount: Number(dialog.unreadCount || 0),
+        lastMessage: message
+          ? (message.message || (message.media ? "Медіафайл" : ""))
+          : "",
+        lastDate: message && message.date
+          ? message.date
+          : null,
+        username: entity && entity.username
+          ? entity.username
+          : null
+      };
+    });
+
+    res.json({
+      success: true,
+      chats
+    });
+  } catch (error) {
+    console.error("Telegram dialogs error:", error.message);
+
+    res.status(500).json({
+      error: "Could not load Telegram chats"
+    });
+  }
+});
+
+// Збереження сесії
 async function saveTelegramSession() {
   const session = client.session.save();
   const encrypted = encryptSession(session);
@@ -403,6 +468,7 @@ async function saveTelegramSession() {
   telegramConnected = true;
 }
 
+// Відновлення сесії
 async function restoreTelegramSession() {
   const result = await pool.query(
     "SELECT session_data, session_iv, session_tag FROM gigigram_private_state WHERE id = 1"
@@ -431,6 +497,7 @@ async function restoreTelegramSession() {
   telegramConnected = true;
 }
 
+// Запуск сервера
 async function start() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS gigigram_private_state (
