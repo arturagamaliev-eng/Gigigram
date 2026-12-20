@@ -3,153 +3,177 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GigiGram</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#17212b;color:#fff;font-family:Arial,sans-serif}
 button,input{font:inherit}
 button{cursor:pointer}
-#login{max-width:400px;margin:70px auto;padding:24px;background:#232e3c;border-radius:15px}
-input{width:100%;padding:13px;border:0;border-radius:9px;background:#17212b;color:white;margin:8px 0}
-button{border:0;border-radius:9px;padding:12px;background:#3390ec;color:white;font-weight:bold}
-#app{display:none;height:100dvh}
-.sidebar{width:100%;height:100%;display:flex;flex-direction:column}
-.header{height:60px;padding:10px 15px;display:flex;align-items:center;justify-content:space-between;background:#17212b;border-bottom:1px solid #263747}
-.logo{font-size:21px;font-weight:bold;color:#55a8e8}
-.search{padding:10px 12px;background:#17212b}
-.search input{margin:0;background:#242f3d}
-.tabs{display:flex;gap:8px;padding:8px 12px;overflow-x:auto}
-.tabs button{background:#263747;color:#b8c9d8;white-space:nowrap}
-.tabs button.active{background:#3390ec;color:white}
-#chatList{overflow-y:auto;flex:1}
-.chat{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #263747;cursor:pointer}
-.chat:active{background:#263747}
-.avatar{width:48px;height:48px;border-radius:50%;background:#3390ec;display:grid;place-items:center;font-size:20px;font-weight:bold;flex-shrink:0}
-.details{min-width:0;flex:1}
-.chatTitle{font-weight:bold;margin-bottom:6px}
-.last{color:#9db0c2;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.meta{text-align:right;color:#8fa5b8;font-size:12px}
-.badge{background:#3390ec;color:white;border-radius:20px;padding:3px 7px;margin-top:6px;display:inline-block}
-.status{padding:12px;text-align:center;color:#9db0c2;font-size:13px}
-#empty{text-align:center;color:#9db0c2;padding:35px 15px}
-[hidden]{display:none!important}
+#login{max-width:380px;margin:100px auto;padding:22px}
+#login input{width:100%;padding:14px;border:0;border-radius:9px;margin:12px 0;background:#242f3d;color:white}
+#login button{width:100%;padding:13px;border:0;border-radius:9px;background:#5288c1;color:white}
+#app{display:none;height:100dvh;max-width:900px;margin:auto;background:#17212b;overflow:hidden}
+header{height:58px;background:#17212b;border-bottom:1px solid #263442;display:flex;align-items:center;justify-content:space-between;padding:0 14px}
+header strong{font-size:20px}
+header button,.back{background:none;color:white;border:0;font-size:18px;padding:9px}
+#layout{height:calc(100% - 58px);display:flex}
+#chats{width:100%;overflow:auto}
+#search{padding:10px}
+#search input{width:100%;padding:12px;border:0;border-radius:22px;background:#242f3d;color:white;outline:none}
+.tabs{display:flex;justify-content:space-around;padding:8px 0;border-bottom:1px solid #263442}
+.tabs button{background:none;border:0;color:#8c9aa8;padding:8px}
+.tabs button.active{color:#6ab3f3;border-bottom:2px solid #6ab3f3}
+.chat{display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid #263442;cursor:pointer}
+.chat:active{background:#263442}
+.avatar{width:48px;height:48px;border-radius:50%;background:#5288c1;display:grid;place-items:center;font-size:20px;flex-shrink:0}
+.chatinfo{flex:1;min-width:0}
+.chatinfo strong{display:block;margin-bottom:6px}
+.preview{font-size:13px;color:#9eabb8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#conversation{display:none;width:100%;flex-direction:column;background:#0e1924}
+.chathead{height:58px;background:#17212b;display:flex;align-items:center;gap:10px;padding:0 10px;border-bottom:1px solid #263442}
+#chatTitle{font-weight:bold}
+#messages{flex:1;overflow:auto;padding:14px 10px;display:flex;flex-direction:column;gap:8px}
+.bubble{max-width:82%;padding:9px 12px;border-radius:13px;background:#182533;align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap}
+.bubble.mine{align-self:flex-end;background:#2b5278}
+.msgtime{display:block;font-size:10px;color:#aab9c7;text-align:right;margin-top:5px}
+#empty{color:#aab9c7;text-align:center;margin:auto}
+#status{font-size:13px;color:#aab9b8;padding:10px;text-align:center}
+@media(min-width:650px){
+#layout{height:calc(100% - 58px)}
+#chats{width:340px;flex-shrink:0;border-right:1px solid #263442}
+#conversation{display:none}
+#conversation.open{display:flex}
+}
 </style>
 </head>
 <body>
 
-<section id="login">
+<div id="login">
 <h2>GigiGram</h2>
-<p>Особистий доступ</p>
-<input id="accessKey" type="password" placeholder="Секретний ключ">
-<button id="loginButton" style="width:100%">Увійти</button>
+<p>Введи ключ доступу</p>
+<input id="accessKey" type="password" placeholder="Ключ доступу">
+<button onclick="login()">Увійти</button>
 <p id="loginStatus"></p>
-</section>
+</div>
 
-<main id="app">
-<div class="sidebar">
-<header class="header">
-<div class="logo">GigiGram</div>
+<div id="app">
+<header>
+<strong>GigiGram</strong>
 <div>
-<button id="refresh">↻</button>
-<button id="logout">Вийти</button>
+<button onclick="loadChats()">↻</button>
+<button onclick="logout()">Вийти</button>
 </div>
 </header>
 
-<div class="search">
-<input id="search" placeholder="Пошук чатів">
+<div id="layout">
+<section id="chats">
+<div id="search">
+<input id="searchInput" placeholder="Пошук чатів..." oninput="renderChats()">
 </div>
-
-<nav class="tabs">
-<button class="active" data-filter="all">Усі</button>
-<button data-filter="private">Особисті</button>
-<button data-filter="group">Групи</button>
-<button data-filter="channel">Канали</button>
-</nav>
-
+<div class="tabs">
+<button class="active" onclick="setFilter('all',this)">Усі</button>
+<button onclick="setFilter('private',this)">Особисті</button>
+<button onclick="setFilter('group',this)">Групи</button>
+<button onclick="setFilter('channel',this)">Канали</button>
+</div>
 <div id="chatList"></div>
-<div id="empty" hidden>Чатів поки немає</div>
-<div class="status" id="status">Завантаження...</div>
+<div id="status"></div>
+</section>
+
+<section id="conversation">
+<div class="chathead">
+<button class="back" onclick="closeChat()">←</button>
+<div id="chatTitle">Чат</div>
 </div>
-</main>
+<div id="messages"><div id="empty">Вибери чат</div></div>
+</section>
+</div>
+</div>
 
 <script>
 const API="https://gigigram-backend-2026.onrender.com";
-const $=id=>document.getElementById(id);
-
 let chats=[];
 let filter="all";
+let currentChat=null;
 
-async function request(path,data={},method="POST"){
+async function request(path,options={}){
  const response=await fetch(API+path,{
-  method,
   credentials:"include",
-  headers:{"Content-Type":"application/json"},
-  body:method==="GET"?undefined:JSON.stringify(data)
+  ...options,
+  headers:{
+   "Content-Type":"application/json",
+   ...(options.headers||{})
+  }
  });
- const result=await response.json();
- if(!response.ok)throw new Error(result.error||"Помилка сервера");
- return result;
+ let data={};
+ try{data=await response.json()}catch{}
+ if(!response.ok)throw new Error(data.error||"Помилка сервера");
+ return data;
 }
 
-function showLogin(){
- $("login").style.display="block";
- $("app").style.display="none";
+async function login(){
+ const key=document.getElementById("accessKey").value;
+ const status=document.getElementById("loginStatus");
+ status.textContent="Перевірка...";
+ try{
+  await request("/api/access/login",{
+   method:"POST",
+   body:JSON.stringify({key})
+  });
+  showApp();
+ }catch(e){
+  status.textContent=e.message;
+ }
+}
+
+async function checkLogin(){
+ try{
+  await request("/api/access/check");
+  showApp();
+ }catch{}
 }
 
 function showApp(){
- $("login").style.display="none";
- $("app").style.display="block";
+ document.getElementById("login").style.display="none";
+ document.getElementById("app").style.display="block";
+ loadChats();
 }
 
-async function checkAccess(){
- try{
-  await request("/api/access/check",{},"GET");
-  showApp();
-  await loadChats();
- }catch{
-  showLogin();
-  $("loginStatus").textContent="Введи секретний ключ.";
- }
+async function logout(){
+ try{await request("/api/access/logout",{method:"POST"})}catch{}
+ location.reload();
 }
 
-$("loginButton").onclick=async()=>{
- try{
-  $("loginButton").disabled=true;
-  $("loginStatus").textContent="Перевірка...";
-  await request("/api/access/login",{key:$("accessKey").value});
-  $("accessKey").value="";
-  await checkAccess();
- }catch(e){
-  $("loginStatus").textContent=e.message;
- }finally{
-  $("loginButton").disabled=false;
- }
-};
+function setFilter(value,button){
+ filter=value;
+ document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+ button.classList.add("active");
+ renderChats();
+}
 
 async function loadChats(){
- $("status").textContent="Завантаження чатів...";
- $("chatList").innerHTML="";
+ const status=document.getElementById("status");
+ status.textContent="Завантаження чатів...";
  try{
-  const result=await request("/api/telegram/dialogs",{},"GET");
-  chats=result.chats||[];
+  const data=await request("/api/telegram/dialogs");
+  chats=data.chats||[];
   renderChats();
-  $("status").textContent="Завантажено чатів: "+chats.length;
+  status.textContent=chats.length?"":"Чатів не знайдено";
  }catch(e){
-  $("status").textContent=e.message;
+  status.textContent=e.message;
  }
 }
 
 function renderChats(){
- const query=$("search").value.toLowerCase();
+ const list=document.getElementById("chatList");
+ const search=document.getElementById("searchInput").value.toLowerCase();
+ list.innerHTML="";
  const filtered=chats.filter(chat=>{
-  const matchesFilter=filter==="all"||chat.type===filter;
-  const matchesSearch=(chat.title||"").toLowerCase().includes(query);
-  return matchesFilter&&matchesSearch;
+  const matchesType=filter==="all"||chat.type===filter;
+  const matchesSearch=(chat.title||"").toLowerCase().includes(search);
+  return matchesType&&matchesSearch;
  });
-
- $("chatList").innerHTML="";
- $("empty").hidden=filtered.length!==0;
 
  filtered.forEach(chat=>{
   const item=document.createElement("div");
@@ -157,67 +181,114 @@ function renderChats(){
 
   const avatar=document.createElement("div");
   avatar.className="avatar";
-  avatar.textContent=(chat.title||"?").trim().charAt(0).toUpperCase();
+  avatar.textContent=(chat.title||"?").charAt(0).toUpperCase();
 
-  const details=document.createElement("div");
-  details.className="details";
+  const info=document.createElement("div");
+  info.className="chatinfo";
 
-  const title=document.createElement("div");
-  title.className="chatTitle";
+  const title=document.createElement("strong");
   title.textContent=chat.title||"Без назви";
 
-  const last=document.createElement("div");
-  last.className="last";
-  last.textContent=chat.lastMessage||"Немає повідомлень";
+  const preview=document.createElement("div");
+  preview.className="preview";
+  preview.textContent=chat.lastMessage||"Немає повідомлень";
 
-  details.append(title,last);
+  info.append(title,preview);
+  item.append(avatar,info);
 
-  const meta=document.createElement("div");
-  meta.className="meta";
-
-  if(chat.lastDate){
-   meta.textContent=new Date(chat.lastDate*1000).toLocaleDateString("uk-UA");
+  if(chat.unreadCount){
+   const count=document.createElement("span");
+   count.textContent=chat.unreadCount;
+   count.style.color="#6ab3f3";
+   item.append(count);
   }
 
-  if(chat.unreadCount>0){
-   const badge=document.createElement("span");
-   badge.className="badge";
-   badge.textContent=chat.unreadCount;
-   meta.appendChild(badge);
-  }
-
-  item.append(avatar,details,meta);
   item.onclick=()=>openChat(chat);
-  $("chatList").appendChild(item);
+  list.append(item);
  });
 }
 
-function openChat(chat){
- $("status").textContent="Обрано: "+chat.title+
- " — перегляд переписки буде додано наступним етапом.";
+async function openChat(chat){
+ currentChat=chat;
+
+ const conversation=document.getElementById("conversation");
+ conversation.style.display="flex";
+ conversation.classList.add("open");
+
+ document.getElementById("chatTitle").textContent=chat.title;
+ const messagesBox=document.getElementById("messages");
+ messagesBox.innerHTML='<div id="empty">Завантаження повідомлень...</div>';
+
+ if(window.innerWidth<650){
+  document.getElementById("chats").style.display="none";
+ }
+
+ try{
+  const data=await request(
+   "/api/telegram/messages/"+encodeURIComponent(chat.id)
+  );
+
+  if(currentChat!==chat)return;
+
+  messagesBox.innerHTML="";
+
+  if(!data.messages||data.messages.length===0){
+   messagesBox.innerHTML='<div id="empty">Повідомлень немає</div>';
+   return;
+  }
+
+  data.messages.forEach(message=>{
+   const bubble=document.createElement("div");
+   bubble.className="bubble"+(message.outgoing?" mine":"");
+
+   const text=document.createElement("div");
+   text.textContent=message.text|| (message.hasMedia?"📎 Медіафайл":"Повідомлення");
+   bubble.append(text);
+
+   const time=document.createElement("span");
+   time.className="msgtime";
+
+   if(message.date){
+    time.textContent=new Date(message.date*1000).toLocaleString("uk-UA",{
+     hour:"2-digit",
+     minute:"2-digit",
+     day:"2-digit",
+     month:"2-digit"
+    });
+   }
+
+   bubble.append(time);
+   messagesBox.append(bubble);
+  });
+
+  messagesBox.scrollTop=messagesBox.scrollHeight;
+
+ }catch(e){
+  messagesBox.innerHTML="";
+  const error=document.createElement("div");
+  error.id="empty";
+  error.textContent="Не вдалося завантажити: "+e.message;
+  messagesBox.append(error);
+ }
 }
 
-$("search").addEventListener("input",renderChats);
-$("refresh").onclick=loadChats;
+function closeChat(){
+ currentChat=null;
+ document.getElementById("conversation").classList.remove("open");
+ document.getElementById("conversation").style.display="none";
+ document.getElementById("chats").style.display="block";
+}
 
-document.querySelectorAll(".tabs button").forEach(button=>{
- button.onclick=()=>{
-  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
-  button.classList.add("active");
-  filter=button.dataset.filter;
-  renderChats();
- };
+window.addEventListener("resize",()=>{
+ if(window.innerWidth>=650){
+  document.getElementById("chats").style.display="block";
+  if(currentChat){
+   document.getElementById("conversation").style.display="flex";
+  }
+ }
 });
 
-$("logout").onclick=async()=>{
- try{
-  await request("/api/access/logout");
- }catch{}
- showLogin();
- $("loginStatus").textContent="Ти вийшов із GigiGram.";
-};
-
-checkAccess();
+checkLogin();
 </script>
 </body>
 </html>
