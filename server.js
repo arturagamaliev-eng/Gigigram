@@ -3,8 +3,9 @@ const express = require("express");
 const cors = require("cors");
 const crypto = require("crypto");
 const { Pool } = require("pg");
-const { TelegramClient } = require("telegram");
+const { TelegramClient, Api } = require("telegram");
 const { StringSession } = require("telegram/sessions");
+const { computeCheck } = require("telegram/Password");
 
 const app = express();
 
@@ -16,6 +17,10 @@ const FRONTEND = "https://gigigram-2.onrender.com";
 
 if (!API_ID || !API_HASH || !ACCESS_KEY || ACCESS_KEY.length < 32) {
   throw new Error("Missing configuration or weak APP_ACCESS_KEY");
+}
+
+if (!process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL is missing");
 }
 
 const pool = new Pool({
@@ -301,11 +306,11 @@ app.post("/api/auth/verify-code", requireAccess, async (req, res) => {
       });
     }
 
-    await client.signIn({
+    await client.invoke(new Api.auth.SignIn({
       phoneNumber: pendingPhone,
       phoneCodeHash: pendingCodeHash,
       phoneCode: code
-    });
+    }));
 
     await saveTelegramSession();
 
@@ -314,14 +319,16 @@ app.post("/api/auth/verify-code", requireAccess, async (req, res) => {
       telegramConnected: true
     });
   } catch (error) {
-    if (error.message === "SESSION_PASSWORD_NEEDED") {
+    const errorCode = error.errorMessage || error.message || "";
+
+    if (errorCode.includes("SESSION_PASSWORD_NEEDED")) {
       return res.json({
         success: false,
         needsPassword: true
       });
     }
 
-    console.error("Telegram login error:", error.message);
+    console.error("Telegram login error:", errorCode);
 
     res.status(400).json({
       error: "Telegram sign-in failed"
@@ -337,15 +344,27 @@ app.post("/api/auth/verify-password", requireAccess, async (req, res) => {
       });
     }
 
-    const password = String(req.body.password || "");
+    const passwordText = String(req.body.password || "");
 
-    if (!password || password.length > 256) {
+    if (!passwordText || passwordText.length > 256) {
       return res.status(400).json({
         error: "Invalid password"
       });
     }
 
-    await client.checkPassword(password);
+    const passwordInfo = await client.invoke(
+      new Api.account.GetPassword()
+    );
+
+    const passwordCheck = await computeCheck(
+      passwordInfo,
+      passwordText
+    );
+
+    await client.invoke(new Api.auth.CheckPassword({
+      password: passwordCheck
+    }));
+
     await saveTelegramSession();
 
     res.json({
@@ -353,7 +372,10 @@ app.post("/api/auth/verify-password", requireAccess, async (req, res) => {
       telegramConnected: true
     });
   } catch (error) {
-    console.error("Telegram password error:", error.message);
+    console.error(
+      "Telegram password error:",
+      error.errorMessage || error.message
+    );
 
     res.status(400).json({
       error: "Telegram password verification failed"
@@ -425,7 +447,10 @@ async function start() {
   } catch (error) {
     telegramConnected = false;
     client = null;
-    console.error("Telegram session restore failed:", error.message);
+    console.error(
+      "Telegram session restore failed:",
+      error.message
+    );
   }
 
   app.listen(PORT, "0.0.0.0", () => {
