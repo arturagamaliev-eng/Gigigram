@@ -1,4 +1,5 @@
 
+
 {
   "name": "gigigram-server",
   "version": "1.0.0",
@@ -13,7 +14,7 @@
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.21.2",
-    "telegram": "^2.26.22"
+    "telegram": "^2.26.22",
+    "pg": "^8.13.0"
   }
 }
-"pg": "^8.13.0"
